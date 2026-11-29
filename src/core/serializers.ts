@@ -27,6 +27,7 @@ export function parseMarkdownOutline(markdown: string): OutlineNode[] {
       order,
       text: match[3].trim(),
       completed,
+      checkboxEnabled: match[2] !== undefined,
     };
     orderByParent.set(parentKey, order + 1);
     nodes.push(node);
@@ -61,6 +62,9 @@ export function parseOpmlOutline(xml: string): OutlineNode[] {
             element.getAttribute('_completed') ??
             '').toLowerCase(),
         ),
+        checkboxEnabled:
+          element.hasAttribute('completed') ||
+          element.hasAttribute('_completed'),
       };
       nodes.push(node);
       appendChildren(element, node.id);

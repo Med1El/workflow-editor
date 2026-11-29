@@ -45,6 +45,41 @@ import { supportsFileSystemAccess } from './storage/fileWorkspace';
 type DropPosition = 'before' | 'after' | 'inside';
 type EditorRef = (id: string, element: HTMLTextAreaElement | null) => void;
 
+function AppIcon({
+  name,
+  size = 18,
+}: {
+  name: 'menu' | 'back' | 'home' | 'search' | 'moon' | 'sun' | 'help' | 'chevron';
+  size?: number;
+}) {
+  const paths = {
+    menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
+    back: <path d="m15 18-6-6 6-6" />,
+    home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
+    moon: <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
+    help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.1c-.9 1.1-2.3 1.3-2.3 3" /><path d="M12 17h.01" /></>,
+    chevron: <path d="m8 10 4 4 4-4" />,
+  }[name];
+
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths}
+    </svg>
+  );
+}
+
 interface NodeRowProps {
   row: VisibleNode;
   hasChildren: boolean;
@@ -54,6 +89,7 @@ interface NodeRowProps {
   registerEditor: EditorRef;
   onTextChange: (id: string, text: string) => void;
   onToggleComplete: (id: string) => void;
+  onToggleCheckbox: (id: string) => void;
   onZoom: (id: string) => void;
   onToggleCollapse: (id: string) => void;
   onIndent: (id: string) => void;
@@ -80,6 +116,7 @@ function NodeRow({
   registerEditor,
   onTextChange,
   onToggleComplete,
+  onToggleCheckbox,
   onZoom,
   onToggleCollapse,
   onIndent,
@@ -208,21 +245,19 @@ function NodeRow({
         }
       }}
     >
-      <button
-        className="drag-grip"
-        draggable
-        type="button"
-        aria-label={`Drag ${node.text || 'empty item'}`}
-        title="Drag to reorganize"
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', node.id);
-          onDragStart(node.id);
-        }}
-        onDragEnd={onDragEnd}
-      >
-        <span aria-hidden="true">⠿</span>
-      </button>
+      {containsChildren ? (
+        <button
+          className={`disclosure-button ${collapsed ? 'is-collapsed' : ''}`}
+          type="button"
+          aria-label={collapsed ? 'Expand children' : 'Collapse children'}
+          aria-expanded={!collapsed}
+          onClick={() => onToggleCollapse(node.id)}
+        >
+          <AppIcon name="chevron" size={12} />
+        </button>
+      ) : (
+        <span className="disclosure-spacer" aria-hidden="true" />
+      )}
       <button
         className="node-bullet"
         type="button"
@@ -232,15 +267,17 @@ function NodeRow({
       >
         <span aria-hidden="true" />
       </button>
-      <button
-        className={`completion-box ${node.completed ? 'checked' : ''}`}
-        type="button"
-        aria-label={node.completed ? 'Mark incomplete' : 'Mark complete'}
-        aria-pressed={node.completed}
-        onClick={() => onToggleComplete(node.id)}
-      >
-        {node.completed ? '✓' : ''}
-      </button>
+      {node.checkboxEnabled && (
+        <button
+          className={`completion-box ${node.completed ? 'checked' : ''}`}
+          type="button"
+          aria-label={node.completed ? 'Mark incomplete' : 'Mark complete'}
+          aria-pressed={node.completed}
+          onClick={() => onToggleComplete(node.id)}
+        >
+          {node.completed ? '✓' : ''}
+        </button>
+      )}
       <textarea
         ref={(element) => setTextRef(node.id, element)}
         data-node-editor={node.id}
@@ -256,17 +293,21 @@ function NodeRow({
         onInput={resizeTextarea}
         onKeyDown={handleKeyDown}
       />
-      {containsChildren && (
-        <button
-          className={`disclosure-button ${collapsed ? 'is-collapsed' : ''}`}
-          type="button"
-          aria-label={collapsed ? 'Expand children' : 'Collapse children'}
-          aria-expanded={!collapsed}
-          onClick={() => onToggleCollapse(node.id)}
-        >
-          <span aria-hidden="true">⌄</span>
-        </button>
-      )}
+      <button
+        className="drag-grip"
+        draggable
+        type="button"
+        aria-label={`Drag ${node.text || 'empty item'}`}
+        title="Drag to reorganize"
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', node.id);
+          onDragStart(node.id);
+        }}
+        onDragEnd={onDragEnd}
+      >
+        <span aria-hidden="true">⠿</span>
+      </button>
       <div className="node-actions">
         <button
           className="row-menu-trigger"
@@ -281,6 +322,15 @@ function NodeRow({
           <div className="row-menu">
             <button type="button" onClick={() => onZoom(node.id)}>
               Zoom into item
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onToggleCheckbox(node.id);
+                setMenuOpen(false);
+              }}
+            >
+              {node.checkboxEnabled ? 'Hide completion checkbox' : 'Show completion checkbox'}
             </button>
             <button type="button" onClick={() => onDuplicate(node.id)}>
               Duplicate branch
@@ -336,6 +386,7 @@ function SearchBranch({
         style={{ '--search-level': depth } as CSSProperties}
         onClick={() => onNavigate(branch.node)}
       >
+        <span className="search-disclosure" aria-hidden="true" />
         <span className="search-result-dot" aria-hidden="true" />
         <span>{branch.matched ? highlightText(branch.node.text, query) : branch.node.text}</span>
       </button>
@@ -473,6 +524,19 @@ function App() {
       return {
         ...current,
         nodes: updateNode(current.nodes, id, { completed: !node.completed }),
+      };
+    });
+  };
+
+  const toggleCheckbox = (id: string) => {
+    updateWorkspace((current) => {
+      const node = current.nodes.find((item) => item.id === id);
+      if (!node) return current;
+      return {
+        ...current,
+        nodes: updateNode(current.nodes, id, {
+          checkboxEnabled: !node.checkboxEnabled,
+        }),
       };
     });
   };
@@ -624,6 +688,7 @@ function App() {
           order: rootOrder,
           text: pendingImport.label,
           completed: false,
+          checkboxEnabled: false,
         },
         ...importedNodes,
       ],
@@ -723,7 +788,7 @@ function App() {
             aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
             onClick={() => setSidebarOpen((open) => !open)}
           >
-            <span className="menu-glyph" aria-hidden="true">☰</span>
+            <AppIcon name="menu" size={18} />
           </button>
           <button
             className="icon-button back-button"
@@ -737,7 +802,7 @@ function App() {
               )
             }
           >
-            ‹
+            <AppIcon name="back" size={20} />
           </button>
           <nav className="breadcrumbs" aria-label="Breadcrumbs">
             <button
@@ -746,7 +811,7 @@ function App() {
               aria-label="Home"
               onClick={() => setZoomId(null)}
             >
-              ⌂
+              <AppIcon name="home" size={23} />
             </button>
             {breadcrumbNodes.map((node) => (
               <span className="breadcrumb-item" key={node.id}>
@@ -758,19 +823,77 @@ function App() {
             ))}
           </nav>
           <div className="topbar-actions">
+            {searchOpen ? (
+              <div className="search-control">
+                <AppIcon name="search" size={17} />
+                <input
+                  ref={searchInput}
+                  value={searchQuery}
+                  placeholder="Search"
+                  aria-label="Search all items"
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') closeSearch(true);
+                  }}
+                />
+                <button
+                  className="close-search"
+                  type="button"
+                  aria-label={searchQuery ? 'Clear search' : 'Close search'}
+                  onClick={() => {
+                    if (searchQuery) {
+                      setSearchQuery('');
+                      if (searchOrigin !== undefined) setZoomId(searchOrigin);
+                    } else {
+                      closeSearch(true);
+                    }
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <button
+                className="search-trigger"
+                type="button"
+                aria-label="Search all items"
+                title="Search"
+                onClick={startSearch}
+              >
+                <AppIcon name="search" size={17} />
+                <span>Search</span>
+              </button>
+            )}
+            <button
+              className="icon-button"
+              type="button"
+              aria-label={theme === 'light' ? 'Use dark theme' : 'Use light theme'}
+              title={theme === 'light' ? 'Dark theme' : 'Light theme'}
+              onClick={() => {
+                const next = theme === 'light' ? 'dark' : 'light';
+                setTheme(next);
+                try {
+                  localStorage.setItem('outline-theme', next);
+                } catch {
+                  setImportError('Theme preference could not be stored in this browser.');
+                }
+              }}
+            >
+              <AppIcon name={theme === 'light' ? 'moon' : 'sun'} size={17} />
+            </button>
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts"
+              onClick={() => setHelpOpen(true)}
+            >
+              <AppIcon name="help" size={17} />
+            </button>
             <span className={`save-indicator status-${saveState}`} title={fileName ?? ''}>
               <span className="save-dot" />
               <span>{saveLabel}</span>
             </span>
-            <button
-              className="icon-button"
-              type="button"
-              aria-label="Search all items"
-              title="Search"
-              onClick={startSearch}
-            >
-              <span className="search-glyph" aria-hidden="true" />
-            </button>
           </div>
         </header>
 
@@ -792,7 +915,15 @@ function App() {
               <span>All items</span>
             </button>
             <div className="sidebar-section-label">Workspace</div>
-            <div className="sidebar-workspace-name">{workspace.title}</div>
+            <input
+              className="sidebar-workspace-name"
+              aria-label="Workspace title"
+              value={workspace.title}
+              onChange={(event) => changeTitle(event.target.value)}
+              onBlur={(event) => {
+                if (!event.target.value.trim()) changeTitle('My Workspace');
+              }}
+            />
             <div className="sidebar-roots">
               {childrenOf(workspace.nodes, null).map((node) => (
                 <button
@@ -847,32 +978,6 @@ function App() {
             {fileName && saveState === 'disconnected' && (
               <button type="button" onClick={() => void reconnect()}>Reconnect</button>
             )}
-            <button
-              className="icon-button compact"
-              type="button"
-              aria-label={theme === 'light' ? 'Use dark theme' : 'Use light theme'}
-              title={theme === 'light' ? 'Dark theme' : 'Light theme'}
-              onClick={() => {
-                const next = theme === 'light' ? 'dark' : 'light';
-                setTheme(next);
-                try {
-                  localStorage.setItem('outline-theme', next);
-                } catch {
-                  setImportError('Theme preference could not be stored in this browser.');
-                }
-              }}
-            >
-              {theme === 'light' ? '◐' : '☼'}
-            </button>
-            <button
-              className="icon-button compact"
-              type="button"
-              aria-label="Keyboard shortcuts"
-              title="Keyboard shortcuts"
-              onClick={() => setHelpOpen(true)}
-            >
-              ?
-            </button>
           </div>
         </div>
 
@@ -886,9 +991,11 @@ function App() {
           onChange={onImportFile}
         />
 
-        <main className={`workspace-content ${searchOpen ? 'searching' : ''}`}>
-          <div className="workspace-heading">
-            {zoomNode ? (
+        <main
+          className={`workspace-content ${zoomNode ? 'is-zoomed' : ''} ${searchOpen ? 'searching' : ''}`}
+        >
+          {zoomNode && (
+            <div className="workspace-heading">
               <input
                 ref={zoomTitleInput}
                 className="workspace-title zoom-title"
@@ -896,18 +1003,8 @@ function App() {
                 value={zoomNode.text}
                 onChange={(event) => changeNodeText(zoomNode.id, event.target.value)}
               />
-            ) : (
-              <input
-                className="workspace-title"
-                aria-label="Workspace title"
-                value={workspace.title}
-                onChange={(event) => changeTitle(event.target.value)}
-                onBlur={(event) => {
-                  if (!event.target.value.trim()) changeTitle('My Workspace');
-                }}
-              />
-            )}
-          </div>
+            </div>
+          )}
 
           {message && (
             <div className={`notice ${saveState === 'error' ? 'notice-error' : ''}`} role="status">
@@ -937,39 +1034,6 @@ function App() {
 
           {searchOpen ? (
             <section className="search-panel" aria-label="Search results">
-              <div className="search-input-wrap">
-                <span className="search-glyph" aria-hidden="true" />
-                <input
-                  ref={searchInput}
-                  value={searchQuery}
-                  placeholder="Search all items"
-                  aria-label="Search all items"
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') closeSearch(true);
-                  }}
-                />
-                {searchQuery && (
-                  <button
-                    className="clear-search"
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      setSearchQuery('');
-                      if (searchOrigin !== undefined) setZoomId(searchOrigin);
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-                <button
-                  className="close-search"
-                  type="button"
-                  onClick={() => closeSearch(true)}
-                >
-                  Done
-                </button>
-              </div>
               {searchQuery.trim() && searchTree.length === 0 ? (
                 <div className="empty-search">No matching items.</div>
               ) : (
@@ -985,21 +1049,18 @@ function App() {
                   ))}
                 </div>
               )}
-              <div className="search-footer">
-                Search includes collapsed branches and items outside the current zoom.
-              </div>
             </section>
           ) : (
             <section className="outline-list" aria-label="Outline">
               {visibleRows.length === 0 ? (
                 <div className="empty-outline">
-                  <p>{zoomNode ? 'Nothing here yet.' : 'Your outline starts here.'}</p>
                   <button
+                    className="add-node-button"
                     type="button"
+                    aria-label="Add item"
                     onClick={() => addNewNode(visibleParent)}
                   >
                     <span aria-hidden="true">+</span>
-                    Add your first item
                   </button>
                 </div>
               ) : (
@@ -1016,6 +1077,7 @@ function App() {
                       registerEditor={registerEditor}
                       onTextChange={changeNodeText}
                       onToggleComplete={toggleCompletion}
+                      onToggleCheckbox={toggleCheckbox}
                       onZoom={setZoomId}
                       onToggleCollapse={toggleCollapsed}
                       onIndent={(id) =>
@@ -1054,14 +1116,16 @@ function App() {
                   );
                 })
               )}
-              <button
-                className="add-node-button"
-                type="button"
-                onClick={() => addNewNode(visibleParent)}
-              >
-                <span aria-hidden="true">+</span>
-                New item
-              </button>
+              {visibleRows.length > 0 && (
+                <button
+                  className="add-node-button"
+                  type="button"
+                  aria-label="Add item"
+                  onClick={() => addNewNode(visibleParent)}
+                >
+                  <span aria-hidden="true">+</span>
+                </button>
+              )}
             </section>
           )}
         </main>

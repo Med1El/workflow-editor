@@ -27,7 +27,14 @@ export function insertNode(
 
   const next = [
     ...nodes,
-    { id, parentId, order: 0, text, completed: false },
+    {
+      id,
+      parentId,
+      order: 0,
+      text,
+      completed: false,
+      checkboxEnabled: false,
+    },
   ];
   return reindex(next, parentId, orderedIds);
 }
@@ -49,7 +56,9 @@ export function addSiblingAfter(
 export function updateNode(
   nodes: OutlineNode[],
   nodeId: string,
-  patch: Partial<Pick<OutlineNode, 'text' | 'completed'>>,
+  patch: Partial<
+    Pick<OutlineNode, 'text' | 'completed' | 'checkboxEnabled'>
+  >,
 ): OutlineNode[] {
   return nodes.map((node) =>
     node.id === nodeId ? { ...node, ...patch } : node,

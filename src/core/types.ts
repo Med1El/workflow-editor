@@ -4,6 +4,7 @@ export interface OutlineNode {
   order: number;
   text: string;
   completed: boolean;
+  checkboxEnabled: boolean;
 }
 
 export interface Workspace {
@@ -69,7 +70,9 @@ export function validateWorkspace(value: unknown): Workspace {
       !Number.isSafeInteger(node.order) ||
       (node.order as number) < 0 ||
       typeof node.text !== 'string' ||
-      typeof node.completed !== 'boolean'
+      typeof node.completed !== 'boolean' ||
+      (node.checkboxEnabled !== undefined &&
+        typeof node.checkboxEnabled !== 'boolean')
     ) {
       throw new Error(`Node ${index + 1} has invalid fields.`);
     }
@@ -92,6 +95,7 @@ export function validateWorkspace(value: unknown): Workspace {
       order: node.order as number,
       text: node.text,
       completed: node.completed,
+      checkboxEnabled: node.checkboxEnabled === true,
     };
   });
 
