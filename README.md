@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. Choose **New** or **Open** to bind the editor to a JSON workspace file. Changes are autosaved after a short debounce.
+Open the localhost URL printed by Vite. Choose **New** or **Open** to bind the editor to a JSON workspace file. Select **Automatic** to save changes after a short debounce, or **Manual** to save only when you click **Save**. If no file is open, Manual offers **Save as…** (or a JSON download in browsers without File System Access). The browser warns before closing the tab when changes are still unsaved.
 
 ## Deploy to GitHub Pages
 
@@ -23,7 +23,7 @@ Vite derives the Pages base path from `GITHUB_REPOSITORY`, so project pages are 
 
 The File System Access API is currently available in Chromium-based browsers on secure origins (HTTPS or localhost). In those browsers, workspace JSON handles are remembered in IndexedDB and the app can reopen the selected file after permission is granted again.
 
-Firefox and Safari can still edit an in-memory workspace and import/export JSON, Markdown, and OPML files, but do not get direct file autosaving. A browser without IndexedDB or File System Access API support cannot persist the workspace file handle.
+Firefox and Safari can still edit an in-memory workspace and import/export JSON, Markdown, and OPML files, but do not get direct file autosaving. A browser without IndexedDB or File System Access API support cannot persist the workspace file handle; Manual save downloads a JSON copy instead.
 
 The editor validates loaded workspaces before use, reports corrupted files without replacing them, serializes writes to prevent stale saves, and checks a file fingerprint before overwriting it to detect external changes. If a save fails, the current in-memory outline remains available for export.
 

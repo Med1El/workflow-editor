@@ -60,7 +60,7 @@ function AppIcon({
     moon: <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.1c-.9 1.1-2.3 1.3-2.3 3" /><path d="M12 17h.01" /></>,
-    chevron: <path d="m8 10 4 4 4-4" />,
+    chevron: <path d="M5 8.5 12 16l7-7.5Z" fill="currentColor" stroke="none" />,
   }[name];
 
   return (
@@ -226,6 +226,14 @@ function NodeRow({
     onDrop(node.id, positionForPointer(event));
   };
 
+  const startDragging = (event: DragEvent<HTMLButtonElement>) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', node.id);
+    onDragStart(node.id);
+  };
+
+  const finishDragging = () => onDragEnd();
+
   return (
     <div
       className={[
@@ -260,10 +268,13 @@ function NodeRow({
       )}
       <button
         className="node-bullet"
+        draggable
         type="button"
         aria-label={`Zoom into ${node.text || 'empty item'}`}
         title="Zoom into this item"
         onClick={() => onZoom(node.id)}
+        onDragStart={startDragging}
+        onDragEnd={finishDragging}
       >
         <span aria-hidden="true" />
       </button>
@@ -299,12 +310,8 @@ function NodeRow({
         type="button"
         aria-label={`Drag ${node.text || 'empty item'}`}
         title="Drag to reorganize"
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', node.id);
-          onDragStart(node.id);
-        }}
-        onDragEnd={onDragEnd}
+        onDragStart={startDragging}
+        onDragEnd={finishDragging}
       >
         <span aria-hidden="true">⠿</span>
       </button>
@@ -409,11 +416,17 @@ function App() {
     loadVersion,
     fileName,
     saveState,
+    saveMode,
+    dirty,
     message,
     ready,
     updateWorkspace,
     openWorkspace,
     createFileWorkspace,
+    saveWorkspace,
+    saveWorkspaceAs,
+    setSaveMode,
+    markLocalWorkspaceSaved,
     reconnect,
     dismissMessage,
   } = useWorkspace();
@@ -733,6 +746,17 @@ function App() {
     }
   };
 
+  const saveCurrentChanges = () => {
+    if (fileName) {
+      void saveWorkspace();
+    } else if (supportsFileSystemAccess()) {
+      void saveWorkspaceAs();
+    } else {
+      exportWorkspace('json');
+      markLocalWorkspaceSaved();
+    }
+  };
+
   const createWorkspace = async () => {
     if (!supportsFileSystemAccess()) {
       const hasData = workspace.nodes.length > 0;
@@ -761,13 +785,20 @@ function App() {
     updateWorkspace((current) => ({ ...current, title }));
   };
 
-  const saveLabel = {
-    local: 'Local only',
-    saved: 'Saved',
-    saving: 'Saving…',
-    disconnected: 'Reconnect to save',
-    error: 'Save error',
-  }[saveState];
+  const saveLabel =
+    saveMode === 'manual' &&
+    dirty &&
+    saveState !== 'saving' &&
+    saveState !== 'error' &&
+    saveState !== 'disconnected'
+    ? 'Unsaved changes'
+    : {
+        local: 'Local only',
+        saved: 'Saved',
+        saving: 'Saving…',
+        disconnected: 'Reconnect to save',
+        error: 'Save error',
+      }[saveState];
 
   if (!ready) {
     return (
@@ -975,6 +1006,33 @@ function App() {
             </div>
           </div>
           <div className="toolbar-utility-actions">
+            <label className="save-mode-control">
+              <span>Save:</span>
+              <select
+                aria-label="Save mode"
+                value={saveMode}
+                onChange={(event) =>
+                  setSaveMode(event.target.value === 'manual' ? 'manual' : 'automatic')
+                }
+              >
+                <option value="automatic">Automatic</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            {saveMode === 'manual' && (
+              <button
+                className="manual-save-button"
+                type="button"
+                disabled={Boolean(fileName) && !dirty}
+                onClick={saveCurrentChanges}
+              >
+                {fileName
+                  ? 'Save'
+                  : supportsFileSystemAccess()
+                    ? 'Save as…'
+                    : 'Save JSON'}
+              </button>
+            )}
             {fileName && saveState === 'disconnected' && (
               <button type="button" onClick={() => void reconnect()}>Reconnect</button>
             )}

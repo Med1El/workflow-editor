@@ -261,6 +261,27 @@ button {
   gap: 4px;
 }
 
+.save-mode-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.save-mode-control select {
+  max-width: 100px;
+  padding: 4px 2px;
+  border: 0;
+  outline-color: var(--accent);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
 .workspace-toolbar button:not(.icon-button) {
   padding: 5px 8px;
   border: 0;
@@ -274,6 +295,24 @@ button {
 .workspace-toolbar button:not(.icon-button):hover {
   background: var(--hover);
   color: var(--text);
+}
+
+.workspace-toolbar .manual-save-button {
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.workspace-toolbar .manual-save-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.workspace-toolbar .manual-save-button:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .export-menu {
@@ -385,6 +424,18 @@ button {
   outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
+.outline-row.drop-inside::after {
+  position: absolute;
+  right: 5px;
+  bottom: 0;
+  left: calc(79px + var(--node-level) * 36px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+  pointer-events: none;
+}
+
 .outline-row.is-dragging {
   opacity: 0.42;
 }
@@ -427,7 +478,7 @@ button {
   width: 22px;
   height: 28px;
   flex: 0 0 22px;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
 .node-bullet span {
@@ -435,7 +486,31 @@ button {
   height: 18px;
   border: 1px solid #c9cdd0;
   border-radius: 50%;
-  background: radial-gradient(circle, #737980 0 3px, transparent 3.5px);
+  background:
+    radial-gradient(circle, #737980 0 3px, transparent 3.5px),
+    #e1e4e6;
+  transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+.outline-row:hover .node-bullet span {
+  border-color: #aab1b5;
+  background:
+    radial-gradient(circle, #686e74 0 3px, transparent 3.5px),
+    #cfd4d7;
+}
+
+.theme-dark .node-bullet span {
+  border-color: #70777d;
+  background:
+    radial-gradient(circle, #c0c5c9 0 3px, transparent 3.5px),
+    #454b51;
+}
+
+.theme-dark .outline-row:hover .node-bullet span {
+  border-color: #92999f;
+  background:
+    radial-gradient(circle, #d0d4d7 0 3px, transparent 3.5px),
+    #5b6268;
 }
 
 .completion-box {
@@ -495,7 +570,12 @@ button {
   height: 28px;
   flex: 0 0 16px;
   cursor: pointer;
+  color: #aab1b5;
   transition: transform 120ms ease;
+}
+
+.disclosure-button:hover {
+  color: #747b81;
 }
 
 .disclosure-button.is-collapsed {
@@ -1100,11 +1180,28 @@ button {
   .workspace-toolbar {
     min-height: 35px;
     padding: 0 10px;
+    gap: 4px;
   }
 
   .workspace-toolbar button:not(.icon-button) {
     padding: 5px 6px;
     font-size: 11px;
+  }
+
+  .save-mode-control {
+    gap: 2px;
+    padding: 0;
+    font-size: 10px;
+  }
+
+  .save-mode-control select {
+    max-width: 76px;
+    font-size: 10px;
+  }
+
+  .workspace-toolbar .manual-save-button {
+    padding: 4px 6px;
+    font-size: 10px;
   }
 
   .workspace-content {

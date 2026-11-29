@@ -11,9 +11,20 @@ import {
 import { getLastHandle, storeLastHandle } from '../storage/indexedDb';
 
 export type SaveState = 'local' | 'saved' | 'saving' | 'disconnected' | 'error';
+export type SaveMode = 'automatic' | 'manual';
 
 function messageFrom(error: unknown): string {
   return error instanceof Error ? error.message : 'An unexpected storage error occurred.';
+}
+
+function storedSaveMode(): SaveMode {
+  try {
+    return localStorage.getItem('outline-save-mode') === 'manual'
+      ? 'manual'
+      : 'automatic';
+  } catch {
+    return 'automatic';
+  }
 }
 
 function isPickerCancelled(error: unknown): boolean {
@@ -24,6 +35,7 @@ export function useWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>(() => createWorkspace());
   const [fileHandle, setFileHandle] = useState<WorkspaceFileHandle | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('local');
+  const [saveMode, setSaveModeState] = useState<SaveMode>(storedSaveMode);
   const [message, setMessage] = useState('');
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -47,6 +59,15 @@ export function useWorkspace() {
     },
     [],
   );
+
+  const setSaveMode = useCallback((mode: SaveMode) => {
+    setSaveModeState(mode);
+    try {
+      localStorage.setItem('outline-save-mode', mode);
+    } catch (error) {
+      setMessage(`Save preference could not be stored: ${messageFrom(error)}`);
+    }
+  }, []);
 
   const acceptLoadedFile = useCallback(
     (loaded: Awaited<ReturnType<typeof loadWorkspaceFile>>) => {
@@ -96,6 +117,32 @@ export function useWorkspace() {
     },
     [acceptLoadedFile, reportFailure],
   );
+
+  const saveWorkspaceAs = useCallback(async () => {
+    const revision = revisionRef.current;
+    const snapshot = workspace;
+    try {
+      const loaded = await createWorkspaceFile(snapshot);
+      fingerprintRef.current = loaded.fingerprint;
+      setFileHandle(loaded.handle);
+      if (revision === revisionRef.current) {
+        acceptLoadedFile(loaded);
+      } else {
+        setDirty(true);
+        setSaveState('saved');
+        setMessage('Edits made while choosing the file are still unsaved.');
+      }
+      try {
+        await storeLastHandle(loaded.handle);
+      } catch (error) {
+        setMessage(
+          `Workspace saved, but its reconnect handle could not be stored: ${messageFrom(error)}`,
+        );
+      }
+    } catch (error) {
+      reportFailure(error);
+    }
+  }, [acceptLoadedFile, reportFailure, workspace]);
 
   const reconnect = useCallback(async () => {
     if (!fileHandle) return;
@@ -152,18 +199,20 @@ export function useWorkspace() {
     };
   }, [acceptLoadedFile, reportFailure]);
 
-  useEffect(() => {
-    if (!ready || !fileHandle || !dirty) return;
-    const revision = revisionRef.current;
-    const snapshot = workspace;
-    setSaveState('saving');
-
-    const timer = window.setTimeout(() => {
-      saveQueueRef.current = saveQueueRef.current.then(async () => {
-        if (revision !== revisionRef.current) return;
+  const queueSave = useCallback(
+    (
+      snapshot: Workspace,
+      revision: number,
+      handle: WorkspaceFileHandle,
+    ) => {
+      const save = saveQueueRef.current.then(async () => {
+        if (revision !== revisionRef.current) {
+          setSaveState('saved');
+          return;
+        }
         try {
           const saved = await writeWorkspaceFile(
-            fileHandle,
+            handle,
             snapshot,
             fingerprintRef.current,
           );
@@ -172,26 +221,70 @@ export function useWorkspace() {
             setDirty(false);
             setSaveState('saved');
             setMessage('');
+          } else {
+            setSaveState('saved');
           }
         } catch (error) {
-          if (revision === revisionRef.current) reportFailure(error);
+          reportFailure(error);
         }
       });
+      saveQueueRef.current = save;
+      return save;
+    },
+    [reportFailure],
+  );
+
+  useEffect(() => {
+    if (!ready || !fileHandle || !dirty || saveMode !== 'automatic') return;
+    const revision = revisionRef.current;
+    const snapshot = workspace;
+    setSaveState('saving');
+
+    const timer = window.setTimeout(() => {
+      void queueSave(snapshot, revision, fileHandle);
     }, 500);
 
     return () => window.clearTimeout(timer);
-  }, [dirty, fileHandle, ready, reportFailure, workspace]);
+  }, [dirty, fileHandle, queueSave, ready, saveMode, workspace]);
+
+  const saveWorkspace = useCallback(async () => {
+    if (!fileHandle) return;
+    setSaveState('saving');
+    await queueSave(workspace, revisionRef.current, fileHandle);
+  }, [fileHandle, queueSave, workspace]);
+
+  const markLocalWorkspaceSaved = useCallback(() => {
+    setDirty(false);
+    setSaveState('local');
+    setMessage('');
+  }, []);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [dirty]);
 
   return {
     workspace,
     loadVersion,
     fileName: fileHandle?.name ?? null,
     saveState,
+    saveMode,
+    dirty,
     message,
     ready,
     updateWorkspace,
     openWorkspace,
     createFileWorkspace,
+    saveWorkspace,
+    saveWorkspaceAs,
+    setSaveMode,
+    markLocalWorkspaceSaved,
     reconnect,
     dismissMessage: () => setMessage(''),
   };
