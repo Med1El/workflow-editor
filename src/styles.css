@@ -566,9 +566,9 @@ button {
 }
 
 .disclosure-button {
-  width: 16px;
+  width: 20px;
   height: 28px;
-  flex: 0 0 16px;
+  flex: 0 0 20px;
   cursor: pointer;
   color: #aab1b5;
   transition: transform 120ms ease;
@@ -583,9 +583,9 @@ button {
 }
 
 .disclosure-spacer {
-  width: 16px;
+  width: 20px;
   height: 28px;
-  flex: 0 0 16px;
+  flex: 0 0 20px;
 }
 
 .node-actions {

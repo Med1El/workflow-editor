@@ -261,7 +261,7 @@ function NodeRow({
           aria-expanded={!collapsed}
           onClick={() => onToggleCollapse(node.id)}
         >
-          <AppIcon name="chevron" size={12} />
+          <AppIcon name="chevron" size={16} />
         </button>
       ) : (
         <span className="disclosure-spacer" aria-hidden="true" />
