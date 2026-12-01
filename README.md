@@ -2,6 +2,8 @@
 
 A minimalist, local-first outliner inspired by Workflowy. The workspace is a versioned JSON file stored on the user's device; there is no backend, account system, or cloud sync.
 
+try at: https://med1el.github.io/workflow-editor/
+
 ## Run locally
 
 ```sh
