@@ -49,7 +49,17 @@ function AppIcon({
   name,
   size = 18,
 }: {
-  name: 'menu' | 'back' | 'home' | 'search' | 'moon' | 'sun' | 'help' | 'chevron';
+  name:
+    | 'menu'
+    | 'back'
+    | 'home'
+    | 'search'
+    | 'moon'
+    | 'sun'
+    | 'help'
+    | 'chevron'
+    | 'maximize'
+    | 'minimize';
   size?: number;
 }) {
   const paths = {
@@ -61,6 +71,8 @@ function AppIcon({
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.1c-.9 1.1-2.3 1.3-2.3 3" /><path d="M12 17h.01" /></>,
     chevron: <path d="M5 8.5 12 16l7-7.5Z" fill="currentColor" stroke="none" />,
+    maximize: <><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></>,
+    minimize: <><path d="M8 3v5H3m13-5v5h5M3 16h5v5m8 0v-5h5" /></>,
   }[name];
 
   return (
@@ -94,7 +106,7 @@ interface NodeRowProps {
   onToggleCollapse: (id: string) => void;
   onIndent: (id: string) => void;
   onOutdent: (id: string) => void;
-  onCreateSibling: (id: string) => void;
+  onCreateSibling: (id: string, beforeText: string, afterText: string) => void;
   onRemove: (id: string) => void;
   onDuplicate: (id: string) => void;
   onDragStart: (id: string) => void;
@@ -177,7 +189,11 @@ function NodeRow({
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      onCreateSibling(node.id);
+      onCreateSibling(
+        node.id,
+        textarea.value.slice(0, textarea.selectionStart),
+        textarea.value.slice(textarea.selectionEnd),
+      );
       return;
     }
     if (event.key === 'Tab') {
@@ -453,10 +469,17 @@ function App() {
     position: DropPosition;
   } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const zoomTitleInput = useRef<HTMLInputElement>(null);
   const editors = useRef(new Map<string, HTMLTextAreaElement>());
+
+  useEffect(() => {
+    const updateFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
 
   useEffect(() => {
     setZoomId(null);
@@ -506,10 +529,11 @@ function App() {
   );
 
   const addSibling = useCallback(
-    (id: string) => {
+    (id: string, beforeText: string, afterText: string) => {
       const newId = createId();
       updateWorkspace((current) => {
-        const result = addSiblingAfter(current.nodes, id, '', newId);
+        const nodes = updateNode(current.nodes, id, { text: beforeText });
+        const result = addSiblingAfter(nodes, id, afterText, newId);
         return { ...current, nodes: result.nodes };
       });
       focusEditor(newId);
@@ -785,6 +809,19 @@ function App() {
     updateWorkspace((current) => ({ ...current, title }));
   };
 
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (error) {
+      setImportError(
+        error instanceof Error
+          ? `Fullscreen mode could not be changed: ${error.message}`
+          : 'Fullscreen mode could not be changed.',
+      );
+    }
+  };
+
   const saveLabel =
     saveMode === 'manual' &&
     dirty &&
@@ -895,6 +932,15 @@ function App() {
                 <span>Search</span>
               </button>
             )}
+            <button
+              className="icon-button"
+              type="button"
+              aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}
+              title={fullscreen ? 'Exit full screen' : 'Full screen'}
+              onClick={() => void toggleFullscreen()}
+            >
+              <AppIcon name={fullscreen ? 'minimize' : 'maximize'} size={17} />
+            </button>
             <button
               className="icon-button"
               type="button"
@@ -1260,7 +1306,7 @@ function App() {
               </button>
             </div>
             <dl className="shortcut-list">
-              <div><dt>Enter</dt><dd>Create a sibling below</dd></div>
+              <div><dt>Enter</dt><dd>Split text and create a sibling below</dd></div>
               <div><dt>Tab</dt><dd>Indent under the previous item</dd></div>
               <div><dt>Shift + Tab</dt><dd>Move one level out</dd></div>
               <div><dt>⌘ / Ctrl + Enter</dt><dd>Toggle completion</dd></div>

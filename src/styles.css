@@ -45,7 +45,7 @@ button {
   --accent-soft: #edf7fc;
   --danger: #b94a48;
   min-height: 100vh;
-  padding: 16px 20px;
+  padding: 0;
   color: var(--text);
   background: var(--page);
   transition: background-color 180ms ease, color 180ms ease;
@@ -67,14 +67,10 @@ button {
 
 .app-window {
   position: relative;
-  width: min(1120px, 100%);
-  min-height: calc(100vh - 32px);
-  margin: 0 auto;
+  width: 100%;
+  min-height: 100vh;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 3px 16px rgb(34 42 54 / 3%);
 }
 
 .topbar {
@@ -123,6 +119,7 @@ button {
   width: 44px;
   height: 42px;
   color: #a4abb0;
+  cursor: pointer;
 }
 
 .breadcrumbs {
@@ -1111,16 +1108,6 @@ button {
 }
 
 @media (max-width: 700px) {
-  .app-shell {
-    padding: 0;
-  }
-
-  .app-window {
-    min-height: 100vh;
-    border: 0;
-    border-radius: 0;
-  }
-
   .topbar {
     min-height: 52px;
     padding: 0 8px;
