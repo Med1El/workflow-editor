@@ -73,6 +73,19 @@ button {
   background: var(--surface);
 }
 
+.app-shell.windowed-layout {
+  padding: 16px 20px;
+}
+
+.app-shell.windowed-layout .app-window {
+  width: min(1120px, 100%);
+  min-height: calc(100vh - 32px);
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgb(34 42 54 / 3%);
+}
+
 .topbar {
   position: relative;
   z-index: 4;
@@ -1108,6 +1121,15 @@ button {
 }
 
 @media (max-width: 700px) {
+  .app-shell.windowed-layout {
+    padding: 8px;
+  }
+
+  .app-shell.windowed-layout .app-window {
+    min-height: calc(100vh - 16px);
+    border-radius: 12px;
+  }
+
   .topbar {
     min-height: 52px;
     padding: 0 8px;

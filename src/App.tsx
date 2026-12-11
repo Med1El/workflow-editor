@@ -469,17 +469,11 @@ function App() {
     position: DropPosition;
   } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [windowedLayout, setWindowedLayout] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const zoomTitleInput = useRef<HTMLInputElement>(null);
   const editors = useRef(new Map<string, HTMLTextAreaElement>());
-
-  useEffect(() => {
-    const updateFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', updateFullscreen);
-    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
-  }, []);
 
   useEffect(() => {
     setZoomId(null);
@@ -809,19 +803,6 @@ function App() {
     updateWorkspace((current) => ({ ...current, title }));
   };
 
-  const toggleFullscreen = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch (error) {
-      setImportError(
-        error instanceof Error
-          ? `Fullscreen mode could not be changed: ${error.message}`
-          : 'Fullscreen mode could not be changed.',
-      );
-    }
-  };
-
   const saveLabel =
     saveMode === 'manual' &&
     dirty &&
@@ -847,7 +828,7 @@ function App() {
   }
 
   return (
-    <div className={`app-shell theme-${theme}`}>
+    <div className={`app-shell theme-${theme}${windowedLayout ? ' windowed-layout' : ''}`}>
       <div className="app-window">
         <header className="topbar">
           <button
@@ -935,11 +916,12 @@ function App() {
             <button
               className="icon-button"
               type="button"
-              aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}
-              title={fullscreen ? 'Exit full screen' : 'Full screen'}
-              onClick={() => void toggleFullscreen()}
+              aria-label={windowedLayout ? 'Use full window layout' : 'Use windowed layout'}
+              title={windowedLayout ? 'Full window layout' : 'Windowed layout'}
+              aria-pressed={windowedLayout}
+              onClick={() => setWindowedLayout((current) => !current)}
             >
-              <AppIcon name={fullscreen ? 'minimize' : 'maximize'} size={17} />
+              <AppIcon name={windowedLayout ? 'maximize' : 'minimize'} size={17} />
             </button>
             <button
               className="icon-button"
