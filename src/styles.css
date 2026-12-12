@@ -44,6 +44,7 @@ button {
   --accent: #60a6ca;
   --accent-soft: #edf7fc;
   --danger: #b94a48;
+  color-scheme: light;
   min-height: 100vh;
   padding: 0;
   color: var(--text);
@@ -63,6 +64,7 @@ button {
   --accent: #7cb7d5;
   --accent-soft: #25333b;
   --danger: #ee8b85;
+  color-scheme: dark;
 }
 
 .app-window {
@@ -282,14 +284,29 @@ button {
 }
 
 .save-mode-control select {
-  max-width: 100px;
-  padding: 4px 2px;
-  border: 0;
-  outline-color: var(--accent);
-  background: transparent;
+  max-width: 120px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background-color: var(--surface);
   color: var(--text);
   cursor: pointer;
   font: inherit;
+}
+
+.save-mode-control select:hover {
+  border-color: var(--accent);
+  background-color: var(--hover);
+}
+
+.save-mode-control select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.save-mode-control select option {
+  background-color: var(--surface);
+  color: var(--text);
 }
 
 .workspace-toolbar button:not(.icon-button) {
@@ -1204,7 +1221,7 @@ button {
   }
 
   .save-mode-control select {
-    max-width: 76px;
+    max-width: 95px;
     font-size: 10px;
   }
 
